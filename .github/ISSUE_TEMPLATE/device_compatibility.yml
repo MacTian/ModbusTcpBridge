@@ -1,0 +1,44 @@
+name: Device compatibility report
+description: Share verified Modbus TCP device behavior.
+title: "[Compatibility]: "
+labels: ["compatibility"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Vendor and model
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware / software version
+  - type: input
+    id: unit
+    attributes:
+      label: Unit ID and TCP port
+    validations:
+      required: true
+  - type: checkboxes
+    id: functions
+    attributes:
+      label: Function support
+      options:
+        - label: FC03 Read Holding Registers
+        - label: FC16 Write Multiple Registers
+        - label: FC06 Write Single Register
+  - type: input
+    id: batch
+    attributes:
+      label: Maximum reliable register batch
+  - type: textarea
+    id: addresses
+    attributes:
+      label: Address convention and notes
+      description: Explain 0-based, 1-based, or manual 4xxxx labels.
+  - type: textarea
+    id: result
+    attributes:
+      label: Verified result
+    validations:
+      required: true

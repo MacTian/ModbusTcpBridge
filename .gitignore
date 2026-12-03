@@ -18,6 +18,10 @@ obj/
 packages/
 *.nupkg
 
+# Build and release output
+artifacts/
+publish/
+
 # OS
 .DS_Store
 Thumbs.db
