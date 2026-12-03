@@ -1,6 +1,7 @@
 # ModbusTcpBridge
 
 [![CI](https://github.com/MacTian/ModbusTcpBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MacTian/ModbusTcpBridge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MacTian/ModbusTcpBridge?label=release)](https://github.com/MacTian/ModbusTcpBridge/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10%20LTS-512BD4.svg)](https://dotnet.microsoft.com/)
 [![Modbus TCP](https://img.shields.io/badge/Protocol-Modbus%20TCP-0B6E4F.svg)](https://modbus.org/)
@@ -14,6 +15,15 @@ server with an address offset. Batch FC16 writes, skip unchanged data, survive
 reconnects, and see what is actually happening from the management app or logs.
 
 [中文说明](README.zh-CN.md)
+
+## Download
+
+Grab the latest self-contained Windows packages from
+[GitHub Releases](https://github.com/MacTian/ModbusTcpBridge/releases/latest):
+
+- **Desktop app** for commissioning and diagnostics.
+- **Windows Service** for unattended operation.
+- **Simulator** for testing without a PLC.
 
 ## Why This Project
 

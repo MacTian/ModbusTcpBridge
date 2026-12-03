@@ -1,6 +1,7 @@
 # ModbusTcpBridge
 
 [![CI](https://github.com/MacTian/ModbusTcpBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MacTian/ModbusTcpBridge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/MacTian/ModbusTcpBridge?label=release)](https://github.com/MacTian/ModbusTcpBridge/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10%20LTS-512BD4.svg)](https://dotnet.microsoft.com/)
 [![Modbus TCP](https://img.shields.io/badge/Protocol-Modbus%20TCP-0B6E4F.svg)](https://modbus.org/)
@@ -13,6 +14,15 @@ Linux 无人值守 Worker。**
 支持 FC16 批量写、变化检测、自动重连、状态诊断、配置文件、轮转日志和本地模拟器。
 
 [English](README.md)
+
+## 下载
+
+从 [GitHub Releases](https://github.com/MacTian/ModbusTcpBridge/releases/latest)
+获取最新的 Windows 自包含安装包：
+
+- **桌面管理端**：现场调试与状态诊断。
+- **Windows Service**：无人值守运行。
+- **模拟器**：无需 PLC 即可联调。
 
 ## 为什么值得使用
 
