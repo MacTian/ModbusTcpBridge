@@ -232,13 +232,14 @@ public sealed class BridgeRunner : IAsyncDisposable
 
     private void PublishSuccess(BridgeCycleResult result, double latencyMs)
     {
-        PublishStatus(Status with
+        var current = Status;
+        PublishStatus(current with
         {
             State = BridgeRunState.Running,
-            SuccessfulPolls = Status.SuccessfulPolls + 1,
+            SuccessfulPolls = current.SuccessfulPolls + 1,
             ConsecutiveFailures = 0,
-            TotalBatchesWritten = Status.TotalBatchesWritten + result.BatchesWritten,
-            TotalWritesSkipped = Status.TotalWritesSkipped + (result.WriteSkipped ? 1 : 0),
+            TotalBatchesWritten = current.TotalBatchesWritten + result.BatchesWritten,
+            TotalWritesSkipped = current.TotalWritesSkipped + (result.WriteSkipped ? 1 : 0),
             LastRegistersRead = result.RegistersRead,
             LastLatencyMs = latencyMs,
             LastSuccessUtc = DateTimeOffset.UtcNow,
@@ -248,11 +249,12 @@ public sealed class BridgeRunner : IAsyncDisposable
 
     private void PublishFailure(Exception exception, double latencyMs)
     {
-        PublishStatus(Status with
+        var current = Status;
+        PublishStatus(current with
         {
             State = BridgeRunState.Degraded,
-            FailedPolls = Status.FailedPolls + 1,
-            ConsecutiveFailures = Status.ConsecutiveFailures + 1,
+            FailedPolls = current.FailedPolls + 1,
+            ConsecutiveFailures = current.ConsecutiveFailures + 1,
             LastLatencyMs = latencyMs,
             LastFailureUtc = DateTimeOffset.UtcNow,
             LastError = exception.Message
@@ -266,7 +268,14 @@ public sealed class BridgeRunner : IAsyncDisposable
             _status = status;
         }
 
-        StatusChanged?.Invoke(this, status);
+        try
+        {
+            StatusChanged?.Invoke(this, status);
+        }
+        catch (Exception exception)
+        {
+            _logger.Warning($"Status subscriber failed: {exception.Message}");
+        }
     }
 
     private void DisconnectClients()

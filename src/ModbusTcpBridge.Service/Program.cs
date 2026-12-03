@@ -13,19 +13,28 @@ if (args.Contains("--validate", StringComparer.OrdinalIgnoreCase))
 
 if (args.Contains("--once", StringComparer.OrdinalIgnoreCase))
 {
-    using var fileLogger = new FileBridgeLogger(GetLogDirectory(store.FilePath));
-    await using var runner = new BridgeRunner(
-        options,
-        endpoint => new FluentModbusBridgeClient(
-            endpoint,
-            options.Runtime.ConnectTimeoutMs,
-            options.Runtime.RequestTimeoutMs),
-        new CompositeBridgeLogger(Console.WriteLine, fileLogger));
+    try
+    {
+        using var fileLogger = new FileBridgeLogger(GetLogDirectory(store.FilePath));
+        await using var runner = new BridgeRunner(
+            options,
+            endpoint => new FluentModbusBridgeClient(
+                endpoint,
+                options.Runtime.ConnectTimeoutMs,
+                options.Runtime.RequestTimeoutMs),
+            new CompositeBridgeLogger(Console.WriteLine, fileLogger));
 
-    var result = await runner.ExecuteCycleAsync(CancellationToken.None);
-    Console.WriteLine(
-        $"Cycle complete: read={result.RegistersRead}, batches={result.BatchesWritten}, " +
-        $"wrote={result.WroteTarget}, skipped={result.WriteSkipped}");
+        var result = await runner.ExecuteCycleAsync(CancellationToken.None);
+        Console.WriteLine(
+            $"Cycle complete: read={result.RegistersRead}, batches={result.BatchesWritten}, " +
+            $"wrote={result.WroteTarget}, skipped={result.WriteSkipped}");
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine($"Bridge cycle failed: {exception.GetBaseException().Message}");
+        Environment.ExitCode = 1;
+    }
+
     return;
 }
 

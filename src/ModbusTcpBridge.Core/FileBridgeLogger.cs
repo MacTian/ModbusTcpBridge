@@ -37,14 +37,22 @@ public sealed class FileBridgeLogger : IBridgeLogger, IDisposable
     {
         lock (_sync)
         {
-            var now = DateTimeOffset.Now;
-            EnsureWriter(now);
-            var text = exception is null
-                ? $"[{level}] {message}"
-                : $"[{level}] {message} | {exception}";
-            _writer!.WriteLine(
-                $"{now:yyyy-MM-dd HH:mm:ss.fff zzz} {text.ReplaceLineEndings(" | ")}");
-            _writer.Flush();
+            try
+            {
+                var now = DateTimeOffset.Now;
+                EnsureWriter(now);
+                var text = exception is null
+                    ? $"[{level}] {message}"
+                    : $"[{level}] {message} | {exception}";
+                _writer!.WriteLine(
+                    $"{now:yyyy-MM-dd HH:mm:ss.fff zzz} {text.ReplaceLineEndings(" | ")}");
+                _writer.Flush();
+            }
+            catch (Exception writeException) when (writeException is IOException or UnauthorizedAccessException)
+            {
+                _writer?.Dispose();
+                _writer = null;
+            }
         }
     }
 

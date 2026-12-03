@@ -62,6 +62,48 @@ public sealed class FluentModbusIntegrationTests
         Assert.True(DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(2));
     }
 
+    [Fact]
+    public async Task Runner_BridgesTwoUnitsAndSkipsUnchangedSecondCycle()
+    {
+        var port = GetFreeTcpPort();
+        using var server = new ModbusTcpServer();
+        server.AddUnit(1);
+        server.AddUnit(2);
+        var sourceRegisters = server.GetHoldingRegisters(1);
+        sourceRegisters[10] = 101;
+        sourceRegisters[11] = 102;
+        sourceRegisters[12] = 103;
+        server.Start(new IPEndPoint(IPAddress.Loopback, port));
+
+        var options = BridgeOptions.CreateDefault();
+        options.Source.Port = port;
+        options.Source.UnitId = 1;
+        options.Target.Port = port;
+        options.Target.UnitId = 2;
+        options.Mapping.SourceStartAddress = 10;
+        options.Mapping.OffsetAddress = 90;
+        options.Mapping.RegisterCount = 3;
+        options.Mapping.WriteBatchSize = 3;
+        options.Runtime.RetryCount = 1;
+
+        await using var runner = new BridgeRunner(
+            options,
+            endpoint => new FluentModbusBridgeClient(
+                endpoint,
+                options.Runtime.ConnectTimeoutMs,
+                options.Runtime.RequestTimeoutMs));
+
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+
+        var targetRegisters = server.GetHoldingRegisters(2);
+        Assert.Equal(101, targetRegisters[100]);
+        Assert.Equal(102, targetRegisters[101]);
+        Assert.Equal(103, targetRegisters[102]);
+        Assert.Equal(1, runner.Status.TotalWritesSkipped);
+        Assert.Equal(2, runner.Status.SuccessfulPolls);
+    }
+
     private static int GetFreeTcpPort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
