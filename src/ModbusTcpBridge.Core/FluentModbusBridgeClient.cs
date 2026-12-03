@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using FluentModbus;
 
 namespace ModbusTcpBridge.Core;
@@ -9,6 +11,7 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
     private readonly int _requestTimeoutMs;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ModbusTcpClient? _client;
+    private TcpClient? _tcpClient;
     private bool _disposed;
 
     public FluentModbusBridgeClient(
@@ -35,24 +38,44 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
             }
 
             _client?.Dispose();
-            var client = new ModbusTcpClient
-            {
-                ConnectTimeout = _connectTimeoutMs,
-                ReadTimeout = _requestTimeoutMs,
-                WriteTimeout = _requestTimeoutMs
-            };
+            _tcpClient?.Dispose();
+            _client = null;
+            _tcpClient = null;
 
-            var endpoint = FormatEndpoint(_endpoint);
+            TcpClient? tcpClient = null;
+            ModbusTcpClient? client = null;
             try
             {
-                await Task.Run(() => client.Connect(endpoint), cancellationToken)
-                    .WaitAsync(cancellationToken)
+                using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                connectTimeout.CancelAfter(_connectTimeoutMs);
+                var remoteAddress = await ResolveAddressAsync(connectTimeout.Token).ConfigureAwait(false);
+                tcpClient = new TcpClient();
+                client = new ModbusTcpClient
+                {
+                    ReadTimeout = _requestTimeoutMs,
+                    WriteTimeout = _requestTimeoutMs
+                };
+                await tcpClient.ConnectAsync(remoteAddress, _endpoint.Port, connectTimeout.Token)
                     .ConfigureAwait(false);
+
+                var stream = tcpClient.GetStream();
+                stream.ReadTimeout = _requestTimeoutMs;
+                stream.WriteTimeout = _requestTimeoutMs;
+                client.Initialize(tcpClient, ModbusEndianness.LittleEndian);
                 _client = client;
+                _tcpClient = tcpClient;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                client?.Dispose();
+                tcpClient?.Dispose();
+                throw new TimeoutException(
+                    $"Connection to {_endpoint.Host}:{_endpoint.Port} timed out after {_connectTimeoutMs} ms.");
             }
             catch
             {
-                client.Dispose();
+                client?.Dispose();
+                tcpClient?.Dispose();
                 throw;
             }
         }
@@ -73,10 +96,20 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
         try
         {
             var client = GetConnectedClient();
-            var values = await client
-                .ReadHoldingRegistersAsync<ushort>(unitId, startAddress, count, cancellationToken)
-                .ConfigureAwait(false);
-            return values.ToArray();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(_requestTimeoutMs);
+            try
+            {
+                var values = await client
+                    .ReadHoldingRegistersAsync<ushort>(unitId, startAddress, count, timeout.Token)
+                    .ConfigureAwait(false);
+                return values.ToArray();
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException(
+                    $"Read request timed out after {_requestTimeoutMs} ms.");
+            }
         }
         finally
         {
@@ -100,9 +133,19 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
         try
         {
             var client = GetConnectedClient();
-            await client
-                .WriteMultipleRegistersAsync(unitId, startAddress, values.ToArray(), cancellationToken)
-                .ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(_requestTimeoutMs);
+            try
+            {
+                await client
+                    .WriteMultipleRegistersAsync(unitId, startAddress, values.ToArray(), timeout.Token)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException(
+                    $"Write request timed out after {_requestTimeoutMs} ms.");
+            }
         }
         finally
         {
@@ -121,7 +164,9 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
         try
         {
             _client?.Dispose();
+            _tcpClient?.Dispose();
             _client = null;
+            _tcpClient = null;
         }
         finally
         {
@@ -154,11 +199,18 @@ public sealed class FluentModbusBridgeClient : IBridgeClient, IDisposable, IAsyn
             : throw new InvalidOperationException("The Modbus client is not connected.");
     }
 
-    private static string FormatEndpoint(EndpointOptions endpoint)
+    private async Task<IPAddress> ResolveAddressAsync(CancellationToken cancellationToken)
     {
-        return endpoint.Host.Contains(':', StringComparison.Ordinal)
-            ? $"[{endpoint.Host}]:{endpoint.Port}"
-            : $"{endpoint.Host}:{endpoint.Port}";
+        if (IPAddress.TryParse(_endpoint.Host, out var address))
+        {
+            return address;
+        }
+
+        var addresses = await Dns.GetHostAddressesAsync(_endpoint.Host, cancellationToken)
+            .ConfigureAwait(false);
+        return addresses.FirstOrDefault(candidate => candidate.AddressFamily == AddressFamily.InterNetwork)
+            ?? addresses.FirstOrDefault()
+            ?? throw new SocketException((int)SocketError.HostNotFound);
     }
 
     private void ThrowIfDisposed()

@@ -15,7 +15,7 @@ public sealed class FileBridgeLogger : IBridgeLogger, IDisposable
         _prefix = prefix;
         _retentionDays = Math.Max(1, retentionDays);
         Directory.CreateDirectory(_directory);
-        DeleteExpiredFiles();
+        DeleteExpiredFiles(DateTimeOffset.Now);
     }
 
     public void Info(string message) => Write("INFO", message, null);
@@ -65,15 +65,16 @@ public sealed class FileBridgeLogger : IBridgeLogger, IDisposable
 
         _writer?.Dispose();
         _currentDate = now.Date;
+        DeleteExpiredFiles(now);
         var path = Path.Combine(_directory, $"{_prefix}-{now:yyyyMMdd}.log");
         _writer = new StreamWriter(
             new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite),
             System.Text.Encoding.UTF8);
     }
 
-    private void DeleteExpiredFiles()
+    private void DeleteExpiredFiles(DateTimeOffset now)
     {
-        var threshold = DateTime.UtcNow.Date.AddDays(-_retentionDays);
+        var threshold = now.UtcDateTime.Date.AddDays(-_retentionDays);
         foreach (var path in Directory.EnumerateFiles(_directory, $"{_prefix}-*.log"))
         {
             if (File.GetLastWriteTimeUtc(path) < threshold)

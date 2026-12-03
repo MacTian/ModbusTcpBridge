@@ -24,53 +24,92 @@ public static class BridgeOptionsValidator
             return new ValidationResult(errors);
         }
 
-        ValidateEndpoint("source", options.Source, errors);
-        ValidateEndpoint("target", options.Target, errors);
+        if (options.Source is null)
+        {
+            errors.Add("Source endpoint options are required.");
+        }
+        else
+        {
+            ValidateEndpoint("source", options.Source, errors);
+        }
+
+        if (options.Target is null)
+        {
+            errors.Add("Target endpoint options are required.");
+        }
+        else
+        {
+            ValidateEndpoint("target", options.Target, errors);
+        }
 
         var mapping = options.Mapping;
-        if (mapping.RegisterCount is < 1 or > MaximumRegisterReadCount)
+        if (mapping is null)
         {
-            errors.Add($"Register count must be between 1 and {MaximumRegisterReadCount}.");
+            errors.Add("Mapping options are required.");
         }
+        else
+        {
+            if (mapping.RegisterCount is < 1 or > MaximumRegisterReadCount)
+            {
+                errors.Add($"Register count must be between 1 and {MaximumRegisterReadCount}.");
+            }
 
-        if (mapping.WriteBatchSize is < 1 or > MaximumRegisterWriteCount)
-        {
-            errors.Add($"Write batch size must be between 1 and {MaximumRegisterWriteCount}.");
-        }
+            if (mapping.WriteBatchSize is < 1 or > MaximumRegisterWriteCount)
+            {
+                errors.Add($"Write batch size must be between 1 and {MaximumRegisterWriteCount}.");
+            }
 
-        var sourceEnd = (int)mapping.SourceStartAddress + mapping.RegisterCount;
-        if (sourceEnd > 65_536)
-        {
-            errors.Add("The source range exceeds Modbus address 65535.");
-        }
+            var sourceEnd = (int)mapping.SourceStartAddress + mapping.RegisterCount;
+            if (sourceEnd > 65_536)
+            {
+                errors.Add("The source range exceeds Modbus address 65535.");
+            }
 
-        var targetStart = (int)mapping.SourceStartAddress + mapping.OffsetAddress;
-        if (targetStart > ushort.MaxValue)
-        {
-            errors.Add("Source start address plus offset exceeds Modbus address 65535.");
-        }
-        else if (targetStart + mapping.RegisterCount > 65_536)
-        {
-            errors.Add("The target range exceeds Modbus address 65535.");
+            var targetStart = (int)mapping.SourceStartAddress + mapping.OffsetAddress;
+            if (targetStart > ushort.MaxValue)
+            {
+                errors.Add("Source start address plus offset exceeds Modbus address 65535.");
+            }
+            else if (targetStart + mapping.RegisterCount > 65_536)
+            {
+                errors.Add("The target range exceeds Modbus address 65535.");
+            }
         }
 
         var runtime = options.Runtime;
-        if (runtime.PollIntervalMs is < MinimumPollIntervalMs or > MaximumPollIntervalMs)
+        if (runtime is null)
         {
-            errors.Add($"Poll interval must be between {MinimumPollIntervalMs} and {MaximumPollIntervalMs} ms.");
+            errors.Add("Runtime options are required.");
         }
-
-        ValidateTimeout("connect timeout", runtime.ConnectTimeoutMs, errors);
-        ValidateTimeout("request timeout", runtime.RequestTimeoutMs, errors);
-
-        if (runtime.RetryCount is < 1 or > 10)
+        else
         {
-            errors.Add("Retry count must be between 1 and 10.");
-        }
+            if (runtime.PollIntervalMs is < MinimumPollIntervalMs or > MaximumPollIntervalMs)
+            {
+                errors.Add($"Poll interval must be between {MinimumPollIntervalMs} and {MaximumPollIntervalMs} ms.");
+            }
 
-        if (runtime.RetryBackoffMs is < 0 or > 60_000)
-        {
-            errors.Add("Retry backoff must be between 0 and 60000 ms.");
+            ValidateTimeout("connect timeout", runtime.ConnectTimeoutMs, errors);
+            ValidateTimeout("request timeout", runtime.RequestTimeoutMs, errors);
+
+            if (runtime.RetryCount is < 0 or > 10)
+            {
+                errors.Add("Retry count must be between 0 and 10.");
+            }
+
+            if (runtime.RetryBackoffMs is < 0 or > 60_000)
+            {
+                errors.Add("Retry backoff must be between 0 and 60000 ms.");
+            }
+
+            if (runtime.LogRetentionDays is < 1 or > 365)
+            {
+                errors.Add("Log retention must be between 1 and 365 days.");
+            }
+
+            if (runtime.FullResyncIntervalMs is < 1_000 or > 3_600_000)
+            {
+                errors.Add("Full resync interval must be between 1000 and 3600000 ms.");
+            }
         }
 
         return new ValidationResult(errors);

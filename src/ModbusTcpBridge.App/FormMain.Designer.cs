@@ -32,6 +32,8 @@ partial class FormMain
     private NumericUpDown nudRequestTimeout = null!;
     private NumericUpDown nudRetryCount = null!;
     private NumericUpDown nudRetryBackoff = null!;
+    private NumericUpDown nudLogRetention = null!;
+    private NumericUpDown nudFullResync = null!;
     private CheckBox chkWriteOnChange = null!;
     private Label lblTargetPreview = null!;
     private Label lblConfigPath = null!;
@@ -89,8 +91,10 @@ partial class FormMain
         nudPollInterval = CreateNumeric(50, 3_600_000, 500, 50);
         nudConnectTimeout = CreateNumeric(100, 120_000, 2_000, 100);
         nudRequestTimeout = CreateNumeric(100, 120_000, 3_000, 100);
-        nudRetryCount = CreateNumeric(1, 10, 3);
+        nudRetryCount = CreateNumeric(0, 10, 2);
         nudRetryBackoff = CreateNumeric(0, 60_000, 500, 100);
+        nudLogRetention = CreateNumeric(1, 365, 14);
+        nudFullResync = CreateNumeric(1_000, 3_600_000, 30_000, 1_000);
         chkWriteOnChange = new CheckBox();
         lblTargetPreview = new Label();
         lblConfigPath = new Label();
@@ -203,8 +207,10 @@ partial class FormMain
         AddMappingRow(mappingLayout, 1, "寄存器数量", nudRegisterCount, "单批写入上限", nudWriteBatchSize);
         AddMappingRow(mappingLayout, 2, "轮询周期 (ms)", nudPollInterval, "连接超时 (ms)", nudConnectTimeout);
         AddMappingRow(mappingLayout, 3, "请求超时 (ms)", nudRequestTimeout, "失败重试次数", nudRetryCount);
-        AddMappingRow(mappingLayout, 4, "重试退避 (ms)", nudRetryBackoff, string.Empty, null);
-        mappingLayout.Controls.Add(chkWriteOnChange, 1, 5);
+        AddMappingRow(mappingLayout, 4, "重试退避 (ms)", nudRetryBackoff, "日志保留 (天)", nudLogRetention);
+        AddMappingRow(mappingLayout, 5, "全量重同步 (ms)", nudFullResync, string.Empty, null);
+        mappingLayout.Controls.Add(chkWriteOnChange, 2, 5);
+        mappingLayout.SetColumnSpan(chkWriteOnChange, 2);
         mappingLayout.Controls.Add(lblTargetPreview, 0, 6);
         mappingLayout.SetColumnSpan(lblTargetPreview, 4);
 

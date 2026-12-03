@@ -23,7 +23,7 @@ Linux 无人值守 Worker。**
 - **基于 .NET 10 LTS**，适合长期维护和无人值守运行。
 - **协议正确**：FC03 批量读取，FC16 批量写入。
 - **无变化不写**，降低目标设备负载和多主站争抢。
-- **快速恢复**：超时、重试、退避、明确状态机。
+- **快速恢复**：超时、重试、退避、周期性全量重同步和明确状态机。
 - **无需 PLC 开发**：内置双 Unit Modbus TCP 模拟器。
 
 ## 功能
@@ -35,7 +35,7 @@ Linux 无人值守 Worker。**
 | 变化检测 | 源数据不变时跳过写入 |
 | 异步运行 | 网络 I/O 不占用 WinForms UI 线程 |
 | 健康状态 | `Stopped`、`Starting`、`Running`、`Degraded`、`Stopping` |
-| 自动恢复 | 可配置连接/请求超时、失败重试和指数退避 |
+| 自动恢复 | 可配置连接/请求超时、失败重试次数和指数退避 |
 | 诊断指标 | 成功/失败轮询、批次、跳过写入、延迟、最后错误 |
 | 配置持久化 | 校验后原子保存 JSON |
 | 轮转日志 | 按天生成，可配置保留周期 |
@@ -137,8 +137,10 @@ dotnet run --project src/ModbusTcpBridge.App
 | `runtime.pollIntervalMs` | 50-3,600,000 |
 | `runtime.connectTimeoutMs` | 100-120,000 |
 | `runtime.requestTimeoutMs` | 100-120,000 |
-| `runtime.retryCount` | 1-10 |
+| `runtime.retryCount` | 首次失败后的重试次数，0-10 |
 | `runtime.retryBackoffMs` | 0-60,000 |
+| `runtime.logRetentionDays` | 1-365 |
+| `runtime.fullResyncIntervalMs` | 1000-3,600,000；周期性全量重同步 |
 
 ## 无人值守运行
 

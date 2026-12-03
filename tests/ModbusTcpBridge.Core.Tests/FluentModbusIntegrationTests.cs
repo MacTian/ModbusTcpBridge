@@ -104,10 +104,114 @@ public sealed class FluentModbusIntegrationTests
         Assert.Equal(2, runner.Status.SuccessfulPolls);
     }
 
+    [Fact]
+    public async Task Hostname_IsResolvedBeforeConnecting()
+    {
+        var port = GetFreeTcpPort();
+        using var server = new ModbusTcpServer();
+        server.GetHoldingRegisters(0)[0] = 77;
+        server.Start(new IPEndPoint(IPAddress.Loopback, port));
+
+        await using var client = new FluentModbusBridgeClient(
+            new EndpointOptions
+            {
+                Host = "localhost",
+                Port = port,
+                UnitId = 0
+            },
+            connectTimeoutMs: 1_000,
+            requestTimeoutMs: 1_000);
+
+        await client.ConnectAsync(CancellationToken.None);
+        var values = await client.ReadHoldingRegistersAsync(0, 0, 1, CancellationToken.None);
+
+        Assert.Equal(77, values[0]);
+    }
+
+    [Fact]
+    public async Task ReadFromBlackHoleServer_TimesOutWithinRequestBudget()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        _ = Task.Run(async () =>
+        {
+            using var accepted = await listener.AcceptTcpClientAsync();
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        });
+
+        await using var client = new FluentModbusBridgeClient(
+            new EndpointOptions
+            {
+                Host = "127.0.0.1",
+                Port = port,
+                UnitId = 1
+            },
+            connectTimeoutMs: 500,
+            requestTimeoutMs: 250);
+        await client.ConnectAsync(CancellationToken.None);
+
+        var started = DateTimeOffset.UtcNow;
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => client.ReadHoldingRegistersAsync(1, 0, 1, CancellationToken.None));
+
+        Assert.True(DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task PeriodicResync_RestoresTargetRegistersAfterRemoteStateLoss()
+    {
+        var port = GetFreeTcpPort();
+        using var server = new ModbusTcpServer();
+        server.AddUnit(1);
+        server.AddUnit(2);
+        server.GetHoldingRegisters(1)[0] = 321;
+        server.Start(new IPEndPoint(IPAddress.Loopback, port));
+        var timeProvider = new ManualTimeProvider(
+            new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero));
+
+        var options = BridgeOptions.CreateDefault();
+        options.Source.Port = port;
+        options.Source.UnitId = 1;
+        options.Target.Port = port;
+        options.Target.UnitId = 2;
+        options.Mapping.RegisterCount = 1;
+        options.Mapping.WriteBatchSize = 1;
+        options.Runtime.RetryCount = 0;
+        options.Runtime.FullResyncIntervalMs = 1_000;
+
+        await using var runner = new BridgeRunner(
+            options,
+            endpoint => new FluentModbusBridgeClient(
+                endpoint,
+                options.Runtime.ConnectTimeoutMs,
+                options.Runtime.RequestTimeoutMs),
+            timeProvider: timeProvider);
+
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+        server.GetHoldingRegisters(2)[0] = 0;
+        timeProvider.Advance(TimeSpan.FromSeconds(2));
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+
+        Assert.Equal(321, server.GetHoldingRegisters(2)[0]);
+    }
+
     private static int GetFreeTcpPort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public void Advance(TimeSpan duration)
+        {
+            _utcNow += duration;
+        }
     }
 }

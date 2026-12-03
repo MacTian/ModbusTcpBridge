@@ -2,7 +2,7 @@
 
 All notable changes are documented here.
 
-## 2.0.0 - 2026-12-03
+## 2.0.0 - 2026-12-04
 
 ### Added
 

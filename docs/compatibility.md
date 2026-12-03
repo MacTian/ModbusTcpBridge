@@ -6,7 +6,8 @@
 - FC03 holding-register reads.
 - FC16 holding-register batch writes.
 - 125-register reads split into 123 + 2 writes.
-- Read timeouts, connection refusal, retry, reconnect, and status transitions.
+- Connection refusal, request timeout, retry, and status transitions in core tests.
+- Runner lifecycle and reconnect-cache reset through deterministic fakes.
 
 ## What To Verify On Real Hardware
 

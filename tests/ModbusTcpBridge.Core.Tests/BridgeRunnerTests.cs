@@ -66,16 +66,73 @@ public sealed class BridgeRunnerTests
         Assert.False(target.IsConnected);
     }
 
+    [Fact]
+    public async Task RetryCount_IsNumberOfRetriesAfterInitialAttempt()
+    {
+        var options = CreateOptions(registerCount: 1);
+        options.Runtime.RetryCount = 2;
+        options.Runtime.RetryBackoffMs = 1;
+        var source = new FakeBridgeClient([1])
+        {
+            ReadException = new IOException("still down")
+        };
+        var target = new FakeBridgeClient([]);
+        await using var runner = CreateRunner(options, source, target);
+
+        await Assert.ThrowsAsync<BridgeOperationException>(
+            () => runner.ExecuteCycleAsync(CancellationToken.None));
+
+        Assert.Equal(3, source.ReadAttempts);
+    }
+
+    [Fact]
+    public async Task ReconnectedTarget_ForcesFullResynchronizationWhenSourceIsStatic()
+    {
+        var options = CreateOptions(registerCount: 2);
+        options.Runtime.RetryCount = 0;
+        var source = new FakeBridgeClient([5, 6]);
+        var target = new FakeBridgeClient([]);
+        await using var runner = CreateRunner(options, source, target);
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+        target.Disconnect();
+
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+
+        Assert.Equal(2, target.Writes.Count);
+        Assert.Equal([5, 6], target.Writes[^1].Values);
+    }
+
+    [Fact]
+    public async Task PeriodicFullResync_RewritesStaticSourceWithoutDisconnectSignal()
+    {
+        var options = CreateOptions(registerCount: 2);
+        options.Runtime.RetryCount = 0;
+        options.Runtime.FullResyncIntervalMs = 1_000;
+        var timeProvider = new ManualTimeProvider(new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero));
+        var source = new FakeBridgeClient([7, 8]);
+        var target = new FakeBridgeClient([]);
+        await using var runner = CreateRunner(options, source, target, timeProvider);
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+
+        timeProvider.Advance(TimeSpan.FromSeconds(2));
+        await runner.ExecuteCycleAsync(CancellationToken.None);
+
+        Assert.Equal(2, target.Writes.Count);
+        Assert.Equal([7, 8], target.Writes[^1].Values);
+    }
+
     private static BridgeRunner CreateRunner(
         BridgeOptions options,
         FakeBridgeClient source,
-        FakeBridgeClient target)
+        FakeBridgeClient target,
+        TimeProvider? timeProvider = null)
     {
         var clients = new Queue<IBridgeClient>([source, target]);
         return new BridgeRunner(
             options,
             _ => clients.Dequeue(),
-            new CapturingLogger());
+            new CapturingLogger(),
+            timeProvider);
     }
 
     private static BridgeOptions CreateOptions(int registerCount)
@@ -110,10 +167,23 @@ public sealed class BridgeRunnerTests
         public void Error(string message, Exception? exception = null) => Messages.Add(message);
     }
 
+    private sealed class ManualTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public void Advance(TimeSpan duration)
+        {
+            _utcNow += duration;
+        }
+    }
+
     private sealed class FakeBridgeClient(ushort[] values) : IBridgeClient
     {
         public ushort[] Values { get; set; } = values;
         public Exception? ReadException { get; set; }
+        public int ReadAttempts { get; private set; }
         public List<(int StartAddress, ushort[] Values)> Writes { get; } = [];
         public bool IsConnected { get; private set; }
 
@@ -129,6 +199,7 @@ public sealed class BridgeRunnerTests
             ushort count,
             CancellationToken cancellationToken)
         {
+            ReadAttempts++;
             if (ReadException is not null)
             {
                 throw ReadException;

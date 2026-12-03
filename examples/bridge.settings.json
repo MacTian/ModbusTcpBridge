@@ -20,7 +20,9 @@
     "pollIntervalMs": 500,
     "connectTimeoutMs": 2000,
     "requestTimeoutMs": 3000,
-    "retryCount": 3,
-    "retryBackoffMs": 500
+    "retryCount": 2,
+    "retryBackoffMs": 500,
+    "logRetentionDays": 14,
+    "fullResyncIntervalMs": 30000
   }
 }

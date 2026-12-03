@@ -72,8 +72,10 @@ public sealed class RuntimeOptions
     public int PollIntervalMs { get; set; } = 500;
     public int ConnectTimeoutMs { get; set; } = 2_000;
     public int RequestTimeoutMs { get; set; } = 3_000;
-    public int RetryCount { get; set; } = 3;
+    public int RetryCount { get; set; } = 2;
     public int RetryBackoffMs { get; set; } = 500;
+    public int LogRetentionDays { get; set; } = 14;
+    public int FullResyncIntervalMs { get; set; } = 30_000;
 
     public RuntimeOptions Clone() => new()
     {
@@ -81,6 +83,8 @@ public sealed class RuntimeOptions
         ConnectTimeoutMs = ConnectTimeoutMs,
         RequestTimeoutMs = RequestTimeoutMs,
         RetryCount = RetryCount,
-        RetryBackoffMs = RetryBackoffMs
+        RetryBackoffMs = RetryBackoffMs,
+        LogRetentionDays = LogRetentionDays,
+        FullResyncIntervalMs = FullResyncIntervalMs
     };
 }

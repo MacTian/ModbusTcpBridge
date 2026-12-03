@@ -108,4 +108,50 @@ public sealed class BridgeOptionsValidatorTests
         Assert.Contains(result.Errors, error => error.Contains("source port", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(result.Errors, error => error.Contains("target unit id", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void NullNestedSections_ReturnValidationErrorsInsteadOfThrowing()
+    {
+        var options = BridgeOptions.CreateDefault();
+        options.Source = null!;
+        options.Target = null!;
+        options.Mapping = null!;
+        options.Runtime = null!;
+
+        var result = BridgeOptionsValidator.Validate(options);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("source", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Errors, error => error.Contains("target", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Errors, error => error.Contains("mapping", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Errors, error => error.Contains("runtime", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(366)]
+    public void LogRetentionOutsideSupportedRange_IsRejected(int days)
+    {
+        var options = BridgeOptions.CreateDefault();
+        options.Runtime.LogRetentionDays = days;
+
+        var result = BridgeOptionsValidator.Validate(options);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("log retention", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(999)]
+    [InlineData(3_600_001)]
+    public void FullResyncIntervalOutsideSupportedRange_IsRejected(int intervalMs)
+    {
+        var options = BridgeOptions.CreateDefault();
+        options.Runtime.FullResyncIntervalMs = intervalMs;
+
+        var result = BridgeOptionsValidator.Validate(options);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("resync", StringComparison.OrdinalIgnoreCase));
+    }
 }

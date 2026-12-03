@@ -25,7 +25,8 @@ on a paid component. This project takes the less glamorous but more useful path:
 - **Built for unattended operation** on .NET 10 LTS.
 - **Protocol-correct batching** using FC03 reads and FC16 writes.
 - **Change detection** to avoid rewriting the same block every poll.
-- **Fast recovery** with bounded retries, reconnect backoff, and explicit state.
+- **Fast recovery** with bounded retries, reconnect backoff, periodic full-block
+  resync, and explicit state.
 - **No PLC required for development** thanks to the bundled simulator.
 
 ## Features
@@ -37,7 +38,7 @@ on a paid component. This project takes the less glamorous but more useful path:
 | Change detection | Writes only after the source snapshot changes |
 | Async runtime | No socket I/O on the WinForms UI thread |
 | Health state | `Stopped`, `Starting`, `Running`, `Degraded`, `Stopping` |
-| Reconnect policy | Configurable attempts, timeout, and exponential bridge backoff |
+| Reconnect policy | Configurable retries, timeout, and exponential bridge backoff |
 | Diagnostics | Successful/failed polls, batches, skipped writes, latency, last error |
 | Persistent config | Validated, atomically saved JSON |
 | Rotating logs | Daily files with configurable retention |
@@ -140,8 +141,10 @@ sample.
 | `runtime.pollIntervalMs` | 50-3,600,000 |
 | `runtime.connectTimeoutMs` | 100-120,000 |
 | `runtime.requestTimeoutMs` | 100-120,000 |
-| `runtime.retryCount` | 1-10 |
+| `runtime.retryCount` | 0-10 retries after the initial attempt |
 | `runtime.retryBackoffMs` | 0-60,000 |
+| `runtime.logRetentionDays` | 1-365 |
+| `runtime.fullResyncIntervalMs` | 1000-3,600,000; periodic full-block resync |
 
 ## Run As A Worker
 

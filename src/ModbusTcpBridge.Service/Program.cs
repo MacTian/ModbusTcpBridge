@@ -1,21 +1,47 @@
 using ModbusTcpBridge.Core;
 using ModbusTcpBridge.Service;
 
-var configPath = GetOption(args, "--config") ?? GetDefaultConfigPath();
-var store = new BridgeOptionsStore(configPath);
-var options = store.LoadOrCreate();
+ServiceCommandLineOptions commandLine;
+try
+{
+    commandLine = ServiceCommandLine.Parse(args);
+}
+catch (ServiceCommandLineException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    Environment.ExitCode = 2;
+    return;
+}
 
-if (args.Contains("--validate", StringComparer.OrdinalIgnoreCase))
+var configPath = commandLine.ConfigWasExplicit
+    ? Path.GetFullPath(commandLine.ConfigPath!)
+    : GetDefaultConfigPath();
+var store = new BridgeOptionsStore(configPath);
+BridgeOptions options;
+try
+{
+    options = commandLine.ConfigWasExplicit ? store.Load() : store.LoadOrCreate();
+}
+catch (BridgeConfigurationException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    Environment.ExitCode = 1;
+    return;
+}
+
+if (commandLine.ValidateOnly)
 {
     Console.WriteLine($"Configuration is valid: {store.FilePath}");
     return;
 }
 
-if (args.Contains("--once", StringComparer.OrdinalIgnoreCase))
+if (commandLine.RunOnce)
 {
     try
     {
-        using var fileLogger = new FileBridgeLogger(GetLogDirectory(store.FilePath));
+        using var fileLogger = new FileBridgeLogger(
+            GetLogDirectory(store.FilePath),
+            retentionDays: options.Runtime.LogRetentionDays);
         await using var runner = new BridgeRunner(
             options,
             endpoint => new FluentModbusBridgeClient(
@@ -49,13 +75,6 @@ builder.Services.AddHostedService<BridgeWorker>();
 
 var host = builder.Build();
 await host.RunAsync();
-
-static string? GetOption(string[] arguments, string name)
-{
-    var index = Array.FindIndex(arguments, value =>
-        string.Equals(value, name, StringComparison.OrdinalIgnoreCase));
-    return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null;
-}
 
 static string GetDefaultConfigPath()
 {

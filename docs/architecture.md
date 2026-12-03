@@ -30,9 +30,12 @@ WinForms App / Worker
 
 ## Failure Handling
 
-- Connection and protocol exceptions are retried up to `RetryCount`.
+- Connection and protocol exceptions are retried `RetryCount` times after the
+  initial attempt.
 - Retry delay is `RetryBackoffMs * attempt`.
 - After a failed cycle, both clients disconnect and the write cache resets.
+- A reconnect or periodic `FullResyncIntervalMs` interval resets the write cache
+  so a restarted target cannot remain stale when source values are static.
 - The outer loop applies capped exponential delay between failed cycles.
 - Cancellation stops the loop without abandoning request timeout handling.
 

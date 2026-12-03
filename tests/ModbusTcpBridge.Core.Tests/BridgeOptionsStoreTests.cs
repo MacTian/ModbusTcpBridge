@@ -72,6 +72,42 @@ public sealed class BridgeOptionsStoreTests
     }
 
     [Fact]
+    public void Load_JsonWithNullSections_ThrowsConfigurationException()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "bridge.settings.json");
+        File.WriteAllText(
+            path,
+            """
+            {
+              "source": null,
+              "target": null,
+              "mapping": null,
+              "runtime": null
+            }
+            """);
+        var store = new BridgeOptionsStore(path);
+
+        var exception = Assert.Throws<BridgeConfigurationException>(() => store.Load());
+
+        Assert.Contains("source", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("mapping", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Load_MissingExplicitFile_ThrowsInsteadOfCreatingDefaults()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "missing.settings.json");
+        var store = new BridgeOptionsStore(path);
+
+        var exception = Assert.Throws<BridgeConfigurationException>(() => store.Load());
+
+        Assert.Contains("missing.settings.json", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
     public void FileLogger_WritesStructuredEntries()
     {
         using var directory = new TemporaryDirectory();
@@ -88,6 +124,20 @@ public sealed class BridgeOptionsStoreTests
         Assert.Contains("[WARN] degraded", content);
         Assert.Contains("[ERROR] failed", content);
         Assert.Contains("InvalidOperationException: boom", content);
+    }
+
+    [Fact]
+    public void FileLogger_DeletesExpiredDailyFilesOnStartup()
+    {
+        using var directory = new TemporaryDirectory();
+        var expired = Path.Combine(directory.Path, "test-20200101.log");
+        File.WriteAllText(expired, "old");
+        File.SetLastWriteTimeUtc(expired, DateTime.UtcNow.AddDays(-30));
+
+        using var logger = new FileBridgeLogger(directory.Path, "test", retentionDays: 5);
+        logger.Info("new");
+
+        Assert.False(File.Exists(expired));
     }
 
     private sealed class TemporaryDirectory : IDisposable

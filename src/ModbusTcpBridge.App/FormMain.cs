@@ -116,7 +116,7 @@ public partial class FormMain : Form
     private async Task StartRunnerAsync(BridgeOptions options)
     {
         await StopRunnerAsync();
-        StartBridgeLogging();
+        StartBridgeLogging(options);
         _runner = new BridgeRunner(
             options,
             endpoint => new FluentModbusBridgeClient(
@@ -195,7 +195,9 @@ public partial class FormMain : Form
                 ConnectTimeoutMs = (int)nudConnectTimeout.Value,
                 RequestTimeoutMs = (int)nudRequestTimeout.Value,
                 RetryCount = (int)nudRetryCount.Value,
-                RetryBackoffMs = (int)nudRetryBackoff.Value
+                RetryBackoffMs = (int)nudRetryBackoff.Value,
+                LogRetentionDays = (int)nudLogRetention.Value,
+                FullResyncIntervalMs = (int)nudFullResync.Value
             }
         };
 
@@ -229,6 +231,8 @@ public partial class FormMain : Form
             nudRequestTimeout.Value = options.Runtime.RequestTimeoutMs;
             nudRetryCount.Value = options.Runtime.RetryCount;
             nudRetryBackoff.Value = options.Runtime.RetryBackoffMs;
+            nudLogRetention.Value = options.Runtime.LogRetentionDays;
+            nudFullResync.Value = options.Runtime.FullResyncIntervalMs;
             UpdateTargetPreview();
         }
         finally
@@ -314,10 +318,12 @@ public partial class FormMain : Form
         lblHeaderState.Text = running ? "运行中" : "已停止";
     }
 
-    private void StartBridgeLogging()
+    private void StartBridgeLogging(BridgeOptions options)
     {
         _fileLogger?.Dispose();
-        _fileLogger = new FileBridgeLogger(_logDirectory);
+        _fileLogger = new FileBridgeLogger(
+            _logDirectory,
+            retentionDays: options.Runtime.LogRetentionDays);
     }
 
     private void AppendLog(string message)

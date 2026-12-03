@@ -12,7 +12,9 @@ public sealed class BridgeWorker(
         var logDirectory = Path.Combine(
             Path.GetDirectoryName(store.FilePath) ?? AppContext.BaseDirectory,
             "logs");
-        using var fileLogger = new FileBridgeLogger(logDirectory);
+        using var fileLogger = new FileBridgeLogger(
+            logDirectory,
+            retentionDays: options.Runtime.LogRetentionDays);
         var bridgeLogger = new HostBridgeLogger(logger, fileLogger);
         await using var runner = new BridgeRunner(
             options,
